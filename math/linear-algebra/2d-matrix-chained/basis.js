@@ -304,7 +304,7 @@ let animationE2Target = currentE2.clone();
 // Labels
 // ==================================================
 
-function createLabel(text, color, fontSize = 3) {
+function createLabel(text, color, fontSize = 3, centerText = false) {
   const canvas = document.createElement("canvas");
 
   canvas.width = 512;
@@ -318,13 +318,24 @@ function createLabel(text, color, fontSize = 3) {
 
   ctx.textBaseline = "middle";
 
-  ctx.fillText(text, 20, 64);
+  if (centerText) {
+    ctx.textAlign = "center";
+
+    ctx.fillText(text, canvas.width / 2, 64);
+  } else {
+    ctx.fillText(text, 20, 64);
+  }
 
   const texture = new THREE.CanvasTexture(canvas);
 
   const material = new THREE.SpriteMaterial({
     map: texture,
     transparent: true,
+
+    // Transparent sprite quads cover their whole rectangle, including
+    // the empty area around the text. If they write depth, they hide
+    // lines behind them (for example the unit circle).
+    depthWrite: false,
   });
 
   const sprite = new THREE.Sprite(material);
@@ -413,13 +424,17 @@ for (const arrow of leftSingularArrows) {
 }
 
 function createOverlayLabel(text, color) {
-  const label = createLabel(text, color, 4);
+  const label = createLabel(text, color, 4, true);
 
   label.center.set(0.5, 0.5);
 
   label.scale.set(2.5, 0.625, 1);
 
   label.visible = false;
+
+  // Keep transparent label quads from being hidden by, or hiding,
+  // other transparent overlays such as the unit circle.
+  label.renderOrder = 2;
 
   scene.add(label);
 
