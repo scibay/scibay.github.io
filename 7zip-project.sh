@@ -22,6 +22,9 @@ cd "$ARCHIVE_DEST_DIR" || exit
 # We add exclusions for the backend directory to only keep src/, Cargo.toml, and .env
 7z a -p -t7z -mhe=on "$file_name" "$FOLDER_NAME/" \
     -x!"$FOLDER_NAME/.vscode/" \
+    '-xr!node_modules' \
+    '-xr!package-lock.json' \
+    '-xr!package.json'
 # Check if the archive was created successfully
 if [ -f "$file_name" ]; then
     echo "Archive created successfully: $file_name"
