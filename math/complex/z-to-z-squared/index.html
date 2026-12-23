@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Watch z turn into z² + a</title>
+<meta name="claude:search" content="A 3D animation of the complex map z to z squared plus a. Drag the slider to bend a colored disk into its image and see angles double. Four marked points pair up into two outputs.">
+<style>
+:root{--bg:#eef1f7;--ink:#1b2140;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#141830;--ink:#e8ebff;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#141830;--ink:#e8ebff;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+:root{padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,sans-serif;display:flex;flex-direction:column}
+header,footer{padding:10px 16px}
+h1{margin:0;font-size:20px}
+p{margin:4px 0 0}
+#view{flex:1;min-height:240px;touch-action:none;cursor:grab}
+label{display:flex;gap:10px;align-items:center;margin:4px 0}
+label span{width:7.5em}
+input[type=range]{flex:1}
+button{font:inherit;padding:4px 14px}
+</style>
+</head>
+<body>
+<header>
+<h1>Watch z turn into z² + a</h1>
+<p>Color shows each point’s current angle. Drag the picture to rotate it.</p>
+</header>
+<div id="view"></div>
+<footer>
+<label><span id="tl">Progress 0%</span><input id="t" type="range" min="0" max="1" step="0.005" value="0"></label>
+<label><span id="al">a = 0</span><input id="a" type="range" min="-4" max="4" step="0.1" value="0"></label>
+<label><button id="play">Play</button><input id="lift" type="checkbox" checked> Lift to separate the two layers</label>
+<p id="read"></p>
+</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), view=$('view');
+const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(40,1,.1,100);
+const ren=new THREE.WebGLRenderer({antialias:true,alpha:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));view.appendChild(ren.domElement);
+const NR=24,NA=240,R=Math.SQRT2;
+const geo=new THREE.PlaneGeometry(1,1,NA,NR);
+const col=new Float32Array(geo.attributes.position.count*3);
+geo.setAttribute('color',new THREE.BufferAttribute(col,3));
+scene.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,transparent:true,opacity:.82})));
+const axisMat=new THREE.LineBasicMaterial({color:0x808699});
+const line=(pts,m)=>{const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),m);scene.add(l);return l};
+const V=(x,y,h)=>new THREE.Vector3(x,h,-y);
+line([V(-6,0,0),V(6,0,0)],axisMat);line([V(0,-6,0),V(0,6,0)],axisMat);
+function label(text){const c=document.createElement('canvas');c.width=256;c.height=64;
+const g=c.getContext('2d');g.font='bold 34px system-ui';g.textAlign='center';g.lineWidth=6;g.strokeStyle='#000';g.fillStyle='#fff';
+g.strokeText(text,128,44);g.fillText(text,128,44);
+const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));s.scale.set(1.3,.33,1);scene.add(s);return s}
+label('Re').position.copy(V(3.4,0,0));label('Im').position.copy(V(0,3.4,0));
+const marks=[[1,'1+i'],[3,'−1+i'],[5,'−1−i'],[7,'1−i']].map(([k,n])=>({th:k*Math.PI/4,
+ dot:scene.add(new THREE.Mesh(new THREE.SphereGeometry(.09),new THREE.MeshBasicMaterial({color:0x111111}))).children.slice(-1)[0],
+ ray:line([V(0,0,0),V(1,1,0)],new THREE.LineBasicMaterial({color:0x808699})),tag:label(n)}));
+let t=0,a=0,playing=false,yaw=0,pitch=1,dist=9;
+function map(r,th){const rr=Math.pow(r,1+t),g=th*(1+t);
+ return V(rr*Math.cos(g)+a*t,rr*Math.sin(g),$('lift').checked?t*1.4*th/(2*Math.PI):0)}
+const c=new THREE.Color();
+function update(){
+ const p=geo.attributes.position;let i=0;
+ for(let j=0;j<=NR;j++)for(let k=0;k<=NA;k++,i++){
+  const r=R*j/NR,th=2*Math.PI*k/NA,v=map(r,th);p.setXYZ(i,v.x,v.y,v.z);
+  c.setHSL((th*(1+t)/(2*Math.PI))%1,.9,(j%6==0||k%15==0)?.32:.55);col.set([c.r,c.g,c.b],i*3)}
+ p.needsUpdate=true;geo.attributes.color.needsUpdate=true;geo.computeBoundingSphere();
+ marks.forEach(m=>{const v=map(R,m.th);m.dot.position.copy(v);m.tag.position.copy(v).add(new THREE.Vector3(0,.3,0));
+  m.ray.geometry.setFromPoints([map(0,m.th),v])});
+ $('tl').textContent='Progress '+Math.round(t*100)+'%';$('al').textContent='a = '+a.toFixed(1);
+ $('read').textContent='Point 1+i: angle '+Math.round(45*(1+t))+'°, distance '+Math.pow(R,1+t).toFixed(2)+(a&&t?', then shifted by '+(a*t).toFixed(2):'')+'.';
+ draw()}
+function draw(){cam.position.set(dist*Math.cos(pitch)*Math.sin(yaw),dist*Math.sin(pitch),dist*Math.cos(pitch)*Math.cos(yaw));cam.lookAt(0,0,0);ren.render(scene,cam)}
+function size(){const w=view.clientWidth,h=view.clientHeight;ren.setSize(w,h,false);ren.domElement.style.width=w+'px';ren.domElement.style.height=h+'px';cam.aspect=w/h;dist=Math.max(9,9/cam.aspect);cam.updateProjectionMatrix();draw()}
+$('t').oninput=e=>{t=+e.target.value;playing=false;$('play').textContent='Play';update()};
+$('a').oninput=e=>{a=+e.target.value;update()};
+$('lift').onchange=update;
+function tick(){if(!playing)return;t=Math.min(1,t+.004);$('t').value=t;update();
+ if(t<1)requestAnimationFrame(tick);else{playing=false;$('play').textContent='Play'}}
+$('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'Play';if(playing){if(t>=1)t=0;tick()}};
+let last=null;
+view.onpointerdown=e=>{last=[e.clientX,e.clientY];view.setPointerCapture(e.pointerId)};
+view.onpointerup=view.onpointercancel=()=>last=null;
+view.onpointermove=e=>{if(!last)return;yaw-=(e.clientX-last[0])*.008;pitch=Math.max(-1.5,Math.min(1.5,pitch+(e.clientY-last[1])*.008));last=[e.clientX,e.clientY];draw()};
+new ResizeObserver(size).observe(view);update();
+</script>
+</body>
+</html>
